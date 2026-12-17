@@ -1,0 +1,13 @@
+{
+  "name": "fogline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Passenger-first Indian Railways connection-risk assistant",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
