@@ -1239,11 +1239,140 @@ p {
   margin-top: 3px;
 }
 
-/* Alternatives & Updates Views */
+/* Alternatives, Monitor & Alerts Views */
 .page-head h1 {
   font: 800 28px/1.15 'Manrope', sans-serif;
   letter-spacing: -0.7px;
   margin: 6px 0 6px;
+}
+
+.page-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.banner-with-action {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.preview-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.monitor-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.monitor-kpi-cell {
+  padding: 12px 13px;
+  border-radius: 10px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.monitor-kpi-cell > span:first-child {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+
+.monitor-kpi-cell strong {
+  font: 800 22px/1.15 'Manrope', sans-serif;
+}
+
+.monitor-kpi-cell small {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.mini-status-line {
+  font-size: 11px;
+  color: var(--muted-2);
+  margin-top: 2px;
+}
+
+.sim-buttons-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sim-event-btn {
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--inset);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.sim-event-btn:hover {
+  border-color: var(--cyan-border);
+  background: rgba(108, 229, 243, 0.06);
+}
+
+.sim-event-btn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.sim-event-btn strong {
+  font-size: 12.5px;
+  color: var(--cyan);
+}
+
+.sim-event-btn span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.sim-reset-row {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.selected-chip {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.alt-mobile-card.is-current-row {
+  border-color: var(--cyan-border);
+  background: rgba(108, 229, 243, 0.05);
+}
+
+.alt-mobile-actions {
+  margin-top: 10px;
+}
+
+.alt-mobile-actions .btn-secondary {
+  width: 100%;
 }
 
 .alt-table-wrap {
@@ -1299,7 +1428,7 @@ p {
 
 .custom-alt-form {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(130px, 0.7fr) auto auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(120px, 0.7fr) minmax(90px, 0.45fr) minmax(130px, 0.8fr) auto auto;
   gap: 10px;
   align-items: end;
 }
@@ -1458,9 +1587,9 @@ p {
 
   .mobile-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    padding: 10px 16px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px 12px;
     border-bottom: 1px solid var(--border);
     background: var(--sidebar);
   }
@@ -1469,16 +1598,29 @@ p {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    height: 38px;
-    padding: 0 8px;
+    gap: 5px;
+    height: 36px;
+    padding: 0 6px;
     border-radius: 8px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .monitor-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sim-buttons-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .custom-alt-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .mobile-tab svg {
@@ -1534,8 +1676,14 @@ p {
   .adjustment-grid,
   .honesty-grid,
   .custom-alt-form,
-  .meta-mini-grid {
+  .meta-mini-grid,
+  .monitor-kpi-grid,
+  .sim-buttons-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mobile-tab svg {
+    display: none;
   }
 
   .alt-table-wrap {

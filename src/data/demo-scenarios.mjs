@@ -67,31 +67,35 @@ export function getDemoScenarios(referenceNow = new Date()) {
       sampleTimeline: [
         {
           timeLabel: '06:40 IST',
-          title: 'Monitoring started (sample)',
+          title: 'Monitoring started (simulated sample)',
           detail: 'Initial buffer estimate: 47 min.',
           bufferMinutes: 47,
           tone: 'calm',
+          isSimulated: true,
         },
         {
           timeLabel: '07:30 IST',
-          title: 'Fog slowdown on route (sample)',
+          title: 'Fog slowdown on route (simulated sample)',
           detail: 'Incoming delay reached 14 min. Buffer estimate: 33 min.',
           bufferMinutes: 33,
           tone: 'caution',
+          isSimulated: true,
         },
         {
           timeLabel: '07:55 IST',
-          title: 'Delay rose to 24 min (sample)',
+          title: 'Delay rose to 24 min (simulated sample)',
           detail: 'Estimated usable buffer dropped to 23 min.',
           bufferMinutes: 23,
           tone: 'caution',
+          isSimulated: true,
         },
         {
           timeLabel: '08:12 IST',
-          title: 'Buffer fell to 12 min (sample)',
+          title: 'Buffer fell to 12 min (simulated sample)',
           detail: 'Estimated arrival moved to 09:48 IST (+35 min).',
           bufferMinutes: 12,
           tone: 'danger',
+          isSimulated: true,
         },
       ],
     },
@@ -141,17 +145,19 @@ export function getDemoScenarios(referenceNow = new Date()) {
       sampleTimeline: [
         {
           timeLabel: '22:10 IST',
-          title: 'Initial overnight check (sample)',
+          title: 'Initial overnight check (simulated sample)',
           detail: 'Scheduled gap 110 min; 14 min estimated transfer with luggage.',
           bufferMinutes: 96,
           tone: 'calm',
+          isSimulated: true,
         },
         {
           timeLabel: '22:55 IST',
-          title: 'Minor 15 min delay reported (sample)',
+          title: 'Minor 15 min delay reported (simulated sample)',
           detail: 'Onward train +5 min late; estimated buffer remains 86 min.',
           bufferMinutes: 86,
           tone: 'calm',
+          isSimulated: true,
         },
       ],
     },
@@ -201,10 +207,11 @@ export function getDemoScenarios(referenceNow = new Date()) {
       sampleTimeline: [
         {
           timeLabel: '07:15 IST',
-          title: 'Onward cancellation notice (sample)',
+          title: 'Onward cancellation notice (simulated sample)',
           detail: '12003 marked cancelled. Ordinary buffer math paused.',
           bufferMinutes: 0,
           tone: 'danger',
+          isSimulated: true,
         },
       ],
     },
@@ -254,15 +261,60 @@ export function getDemoScenarios(referenceNow = new Date()) {
       sampleTimeline: [
         {
           timeLabel: '42 min ago',
-          title: 'Last known status received (sample)',
+          title: 'Last known status received (simulated sample)',
           detail: 'Update is older than 15 min and incoming status is unavailable.',
           bufferMinutes: 6,
           tone: 'caution',
+          isSimulated: true,
         },
       ],
     },
   ];
 }
+
+export const SIMULATED_MONITOR_EVENTS = [
+  {
+    id: 'incoming-plus-10',
+    label: '+10 min incoming delay',
+    description: 'Incoming train loses 10 more minutes.',
+    deltaIncomingDelay: 10,
+    setUpdateAgeMinutes: '1',
+  },
+  {
+    id: 'incoming-plus-20',
+    label: '+20 min fog slowdown',
+    description: 'Incoming train slows down by 20 more minutes.',
+    deltaIncomingDelay: 20,
+    setUpdateAgeMinutes: '1',
+  },
+  {
+    id: 'onward-plus-15',
+    label: '+15 min onward delay',
+    description: 'Onward train departure slips by 15 minutes.',
+    deltaConnectingDelay: 15,
+    setUpdateAgeMinutes: '1',
+  },
+  {
+    id: 'incoming-unknown',
+    label: 'Incoming status unavailable',
+    description: 'Incoming train running status becomes unavailable.',
+    setIncomingStatus: 'UNKNOWN',
+    setUpdateAgeMinutes: '2',
+  },
+  {
+    id: 'onward-cancelled',
+    label: 'Onward train cancelled',
+    description: 'Onward train is marked cancelled.',
+    setConnectingStatus: 'CANCELLED',
+    setUpdateAgeMinutes: '1',
+  },
+  {
+    id: 'stale-feed',
+    label: 'Stale update (25 min old)',
+    description: 'Last update ages past the 15-minute freshness limit.',
+    setUpdateAgeMinutes: '25',
+  },
+];
 
 export function buildScenarioTimestamps(form, referenceNow = new Date()) {
   const scheduledArrival = buildIstIso(form.travelDate, form.scheduledArrivalTime);

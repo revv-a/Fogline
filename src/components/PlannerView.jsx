@@ -76,7 +76,8 @@ export function PlannerView({
   assessment,
   alternatives,
   onOpenAlternatives,
-  onOpenUpdates,
+  onOpenMonitor,
+  onOpenAlerts,
   activeScenario,
 }) {
   const isCustomTier = form.stationTier === 'CUSTOM';
@@ -635,15 +636,13 @@ export function PlannerView({
           <article className="card preview-card">
             <div className="card-top-row">
               <div>
-                <h3>Data source &amp; trip updates</h3>
+                <h3>Monitor &amp; risk alerts</h3>
                 <p className="muted-sm">
                   {assessment.metadata.dataSource}
                 </p>
               </div>
-              <span className={`status-badge tone-${assessment.freshness.isStale ? 'caution' : 'calm'}`}>
-                {assessment.freshness.ageMinutes === null
-                  ? 'AGE UNKNOWN'
-                  : `${Math.round(assessment.freshness.ageMinutes)} MIN OLD`}
+              <span className={`status-badge tone-${assessment.categorizedAlerts.totalCount > 0 ? 'caution' : 'calm'}`}>
+                {assessment.categorizedAlerts.totalCount} {assessment.categorizedAlerts.totalCount === 1 ? 'ALERT' : 'ALERTS'}
               </span>
             </div>
 
@@ -658,9 +657,14 @@ export function PlannerView({
               </div>
             </div>
 
-            <button type="button" className="btn-secondary" onClick={onOpenUpdates}>
-              Open trip updates <span aria-hidden="true">→</span>
-            </button>
+            <div className="preview-actions-row">
+              <button type="button" className="btn-secondary" onClick={onOpenMonitor}>
+                Open journey monitor <span aria-hidden="true">→</span>
+              </button>
+              <button type="button" className="btn-ghost-sm" onClick={onOpenAlerts}>
+                View risk alerts
+              </button>
+            </div>
           </article>
         </div>
       </section>

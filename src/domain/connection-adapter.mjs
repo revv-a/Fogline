@@ -197,35 +197,80 @@ export function assessConnection({
   const freshness = evaluateFreshnessSafe({ lastUpdatedAt, now, maxAgeMinutes });
 
   const warnings = [];
+  const disruptions = [];
+  const delayWarnings = [];
+  const dataWarnings = [];
+
   if (hasDisruption) {
     const parts = disruptedTrains.map((item) => `${item.name} is ${item.label}`);
-    warnings.push({
+    const disruptionAlert = {
       id: 'disruption',
+      category: 'DISRUPTION',
       severity: 'danger',
       title: 'Service disruption reported',
       detail: `${parts.join(' and ')}. Delay buffer calculations do not apply to cancelled, diverted, or short-terminated trains.`,
+    };
+    warnings.push(disruptionAlert);
+    disruptions.push(disruptionAlert);
+  } else if (remainingBufferMinutes < 0) {
+    delayWarnings.push({
+      id: 'buffer-negative',
+      category: 'DELAY',
+      severity: 'danger',
+      title: 'Connection effectively lost on current estimates',
+      detail: `Current estimates leave you ${formatMinutesLabel(Math.abs(remainingBufferMinutes))} short after allowing ${formatMinutesLabel(transferEstimate.totalMinutes)} (est.) to change trains.`,
+    });
+  } else if (remainingBufferMinutes < 15) {
+    delayWarnings.push({
+      id: 'buffer-tight',
+      category: 'DELAY',
+      severity: 'caution',
+      title: 'Tight transfer buffer',
+      detail: `Only ${formatMinutesLabel(remainingBufferMinutes)} of usable buffer remains after allowing ${formatMinutesLabel(transferEstimate.totalMinutes)} (est.) to transfer. Any further delay could cause a missed connection.`,
+    });
+  } else if (parsedConnectingDelay > 0 || parsedIncomingDelay > 0) {
+    delayWarnings.push({
+      id: 'delay-active',
+      category: 'DELAY',
+      severity: remainingBufferMinutes < 30 ? 'caution' : 'calm',
+      title: 'Delays active, buffer still positive',
+      detail: `Incoming delay is ${formatMinutesLabel(parsedIncomingDelay)} and onward delay is ${formatMinutesLabel(parsedConnectingDelay)}, leaving ${formatMinutesLabel(remainingBufferMinutes)} of estimated buffer.`,
     });
   }
+
   if (hasUnknownStatus) {
     const unknownTargets = [
       incomingUnknown ? (incomingTrain || 'incoming train') : null,
       connectingUnknown ? (onwardTrain || 'onward train') : null,
     ].filter(Boolean);
-    warnings.push({
+    const unknownAlert = {
       id: 'unknown-status',
+      category: 'DATA',
       severity: 'caution',
       title: 'Train status unavailable',
       detail: `Current running status is unavailable for ${unknownTargets.join(' and ')}. Check official station boards or NTES before moving platforms.`,
-    });
+    };
+    warnings.push(unknownAlert);
+    dataWarnings.push(unknownAlert);
   }
   if (freshness.warning) {
-    warnings.push({
+    const freshnessAlert = {
       id: 'freshness',
-      severity: freshness.isFutureDated ? 'caution' : 'caution',
+      category: 'DATA',
+      severity: 'caution',
       title: freshness.isFutureDated ? 'Update time is in the future' : 'Train information may be out of date',
       detail: freshness.warning,
-    });
+    };
+    warnings.push(freshnessAlert);
+    dataWarnings.push(freshnessAlert);
   }
+
+  const categorizedAlerts = {
+    disruptions,
+    delayWarnings,
+    dataWarnings,
+    totalCount: disruptions.length + delayWarnings.length + dataWarnings.length,
+  };
 
   let verdictState;
   let headline;
@@ -294,6 +339,7 @@ export function assessConnection({
     hasUnknownStatus,
     freshness,
     warnings,
+    categorizedAlerts,
     probabilitySummary: {
       estimateAvailable: false,
       calibration: 'NOT_VALIDATED',
@@ -347,4 +393,119 @@ export function evaluateAlternatives({
       };
     })
     .sort((a, b) => Date.parse(a.estimatedDepartureIso) - Date.parse(b.estimatedDepartureIso));
+}
+
+function clampDelayMinutes(value) {
+  return Math.max(-720, Math.min(720, Math.round(value)));
+}
+
+/**
+ * Deterministically apply a manually triggered simulated monitoring event to
+ * the current planner form and produce a matching simulated history snapshot.
+ */
+export function applySimulatedMonitorEvent({
+  form,
+  event,
+  scheduledArrival,
+  scheduledDeparture,
+  referenceNow = new Date(),
+  stepIndex = 1,
+}) {
+  const currentIncomingDelay = Number(form.incomingDelay || 0);
+  const currentConnectingDelay = Number(form.connectingDelay || 0);
+
+  const nextIncomingDelay = clampDelayMinutes(
+    event.setIncomingDelay !== undefined
+      ? event.setIncomingDelay
+      : currentIncomingDelay + Number(event.deltaIncomingDelay || 0),
+  );
+  const nextConnectingDelay = clampDelayMinutes(
+    event.setConnectingDelay !== undefined
+      ? event.setConnectingDelay
+      : currentConnectingDelay + Number(event.deltaConnectingDelay || 0),
+  );
+
+  const nextForm = {
+    ...form,
+    incomingDelay: String(nextIncomingDelay),
+    connectingDelay: String(nextConnectingDelay),
+    incomingStatus: event.setIncomingStatus || form.incomingStatus,
+    connectingStatus: event.setConnectingStatus || form.connectingStatus,
+    updateAgeMinutes:
+      event.setUpdateAgeMinutes !== undefined
+        ? String(event.setUpdateAgeMinutes)
+        : '1',
+  };
+
+  const hasAge =
+    nextForm.updateAgeMinutes !== '' &&
+    nextForm.updateAgeMinutes !== null &&
+    nextForm.updateAgeMinutes !== undefined;
+  const ageNum = hasAge ? Number(nextForm.updateAgeMinutes) : NaN;
+  const lastUpdatedAt = Number.isFinite(ageNum)
+    ? addMinutesIst(referenceNow, -ageNum)
+    : '';
+
+  const assessment = assessConnection({
+    incomingTrain: nextForm.incomingTrain,
+    onwardTrain: nextForm.onwardTrain,
+    changeStation: nextForm.changeStation,
+    scheduledArrival,
+    scheduledDeparture,
+    incomingDelayMinutes: nextIncomingDelay,
+    connectingDelayMinutes: nextConnectingDelay,
+    incomingStatus: nextForm.incomingStatus,
+    connectingStatus: nextForm.connectingStatus,
+    transferOptions: {
+      stationTier: nextForm.stationTier,
+      heavyLuggage: nextForm.heavyLuggage,
+      accessibilitySupport: nextForm.accessibilitySupport,
+      unfamiliarStation: nextForm.unfamiliarStation,
+      extraMinutes: Number(nextForm.extraMinutes || 0),
+      customMinutes: Number(nextForm.customMinutes || 0),
+    },
+    lastUpdatedAt,
+    now: referenceNow,
+    isDemoData: true,
+    dataSource: 'Simulated monitoring event (not live railway data)',
+  });
+
+  const historyEntry = {
+    id: `sim-${event.id}-${stepIndex}`,
+    timeLabel: `Sim #${stepIndex} · ${formatIstTime24(referenceNow)} IST`,
+    title: `${event.label} (simulated)`,
+    detail: assessment.hasDisruption
+      ? `${assessment.summary} Delay buffer suspended.`
+      : `${event.description} Usable buffer: ${formatMinutesLabel(assessment.remainingBufferMinutes)}.`,
+    bufferMinutes: assessment.hasDisruption ? 0 : Math.round(assessment.remainingBufferMinutes),
+    tone: assessment.tone,
+    isSimulated: true,
+    incomingStatus: nextForm.incomingStatus,
+    connectingStatus: nextForm.connectingStatus,
+  };
+
+  return {
+    nextForm,
+    assessment,
+    historyEntry,
+  };
+}
+
+/**
+ * Update the active onward train in `form` from a chosen alternative option
+ * without inventing unverified schedule fields.
+ */
+export function applySelectedAlternative({ form, alternative }) {
+  const depIso = normalizeToIstIso(alternative.departureIso);
+  const depDate = depIso.slice(0, 10);
+  const depTime = formatIstTime24(depIso);
+
+  return {
+    ...form,
+    onwardTrain: alternative.train,
+    scheduledDepartureTime: depTime,
+    overnightDeparture: depDate !== form.travelDate,
+    connectingDelay: String(Number(alternative.delayMinutes || 0)),
+    connectingStatus: alternative.status || 'SCHEDULED',
+  };
 }

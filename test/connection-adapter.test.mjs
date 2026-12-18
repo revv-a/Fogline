@@ -5,14 +5,18 @@ import {
   buildIstIso,
   formatIstTime24,
   formatMinutesLabel,
+  getIstDateString,
   normalizeToIstIso,
 } from '../src/utils/ist-time.mjs';
 import { estimateTransferTime } from '../src/domain/transfer-estimator.mjs';
 import {
+  applySelectedAlternative,
+  applySimulatedMonitorEvent,
   assessConnection,
   evaluateAlternatives,
 } from '../src/domain/connection-adapter.mjs';
 import {
+  SIMULATED_MONITOR_EVENTS,
   buildScenarioTimestamps,
   getDemoScenarios,
 } from '../src/data/demo-scenarios.mjs';
@@ -188,4 +192,121 @@ test('evaluateAlternatives computes sorted usable buffers and demo scenarios are
   });
   assert.equal(alts[0].usableBufferMinutes, 102);
   assert.equal(alts[1].usableBufferMinutes, 410);
+});
+
+test('categorizedAlerts separates disruptions, ordinary delay warnings, and stale/unknown warnings', () => {
+  const now = new Date('2026-12-18T08:12:00+05:30');
+  const tightOnly = assessConnection({
+    scheduledArrival: '2026-12-18T09:13:00+05:30',
+    scheduledDeparture: '2026-12-18T10:10:00+05:30',
+    incomingDelayMinutes: 35,
+    connectingDelayMinutes: 0,
+    incomingStatus: 'RUNNING',
+    connectingStatus: 'RUNNING',
+    transferOptions: { stationTier: 'MAJOR_JUNCTION' },
+    lastUpdatedAt: '2026-12-18T08:08:00+05:30',
+    now,
+  });
+  assert.equal(tightOnly.categorizedAlerts.disruptions.length, 0);
+  assert.equal(tightOnly.categorizedAlerts.delayWarnings.length, 1);
+  assert.equal(tightOnly.categorizedAlerts.delayWarnings[0].id, 'buffer-tight');
+  assert.equal(tightOnly.categorizedAlerts.dataWarnings.length, 0);
+
+  const disruptedAndStale = assessConnection({
+    scheduledArrival: '2026-12-18T09:13:00+05:30',
+    scheduledDeparture: '2026-12-18T10:10:00+05:30',
+    incomingDelayMinutes: 50,
+    incomingStatus: 'UNKNOWN',
+    connectingStatus: 'CANCELLED',
+    lastUpdatedAt: '2026-12-18T07:30:00+05:30',
+    now,
+    maxAgeMinutes: 15,
+  });
+  assert.equal(disruptedAndStale.categorizedAlerts.disruptions.length, 1);
+  assert.equal(disruptedAndStale.categorizedAlerts.delayWarnings.length, 0);
+  assert.equal(disruptedAndStale.categorizedAlerts.dataWarnings.length, 2);
+  assert.equal(disruptedAndStale.categorizedAlerts.totalCount, 3);
+});
+
+test('applySimulatedMonitorEvent deterministically updates delays, status, assessment, and simulated history', () => {
+  const now = new Date('2026-12-18T08:12:00+05:30');
+  const scenario = getDemoScenarios(now)[0];
+  const ts = buildScenarioTimestamps(scenario.form, now);
+
+  const plus20Event = SIMULATED_MONITOR_EVENTS.find((e) => e.id === 'incoming-plus-20');
+  const step1 = applySimulatedMonitorEvent({
+    form: scenario.form,
+    event: plus20Event,
+    scheduledArrival: ts.scheduledArrival,
+    scheduledDeparture: ts.scheduledDeparture,
+    referenceNow: now,
+    stepIndex: 1,
+  });
+  assert.equal(step1.nextForm.incomingDelay, '55');
+  assert.equal(step1.assessment.remainingBufferMinutes, -8);
+  assert.equal(step1.assessment.verdictState, 'NEGATIVE');
+  assert.equal(step1.historyEntry.isSimulated, true);
+  assert.equal(step1.historyEntry.bufferMinutes, -8);
+
+  const cancelEvent = SIMULATED_MONITOR_EVENTS.find((e) => e.id === 'onward-cancelled');
+  const step2 = applySimulatedMonitorEvent({
+    form: step1.nextForm,
+    event: cancelEvent,
+    scheduledArrival: ts.scheduledArrival,
+    scheduledDeparture: ts.scheduledDeparture,
+    referenceNow: now,
+    stepIndex: 2,
+  });
+  assert.equal(step2.nextForm.connectingStatus, 'CANCELLED');
+  assert.equal(step2.assessment.hasDisruption, true);
+  assert.equal(step2.assessment.categorizedAlerts.disruptions.length, 1);
+  assert.equal(step2.historyEntry.isSimulated, true);
+});
+
+test('applySelectedAlternative updates onward train name, time, overnight flag, delay, status, and recalculates', () => {
+  const now = new Date('2026-12-18T08:12:00+05:30');
+  const scenario = getDemoScenarios(now)[0];
+  const travelDate = scenario.form.travelDate;
+  const nextDateIso = getIstDateString(
+    new Date(Date.parse(`${travelDate}T00:00:00+05:30`) + 24 * 3600 * 1000),
+  );
+
+  const chosen = {
+    id: 'custom-overnight-alt',
+    train: '12309 · Rajdhani Express',
+    departureIso: `${nextDateIso}T01:20:00+05:30`,
+    delayMinutes: 10,
+    status: 'RUNNING',
+    isSample: false,
+  };
+
+  const nextForm = applySelectedAlternative({
+    form: { ...scenario.form, connectingStatus: 'CANCELLED', connectingDelay: '25' },
+    alternative: chosen,
+  });
+
+  assert.equal(nextForm.onwardTrain, '12309 · Rajdhani Express');
+  assert.equal(nextForm.scheduledDepartureTime, '01:20');
+  assert.equal(nextForm.overnightDeparture, true);
+  assert.equal(nextForm.connectingDelay, '10');
+  assert.equal(nextForm.connectingStatus, 'RUNNING');
+
+  const ts = buildScenarioTimestamps(nextForm, now);
+  const recalculated = assessConnection({
+    incomingTrain: nextForm.incomingTrain,
+    onwardTrain: nextForm.onwardTrain,
+    changeStation: nextForm.changeStation,
+    scheduledArrival: ts.scheduledArrival,
+    scheduledDeparture: ts.scheduledDeparture,
+    incomingDelayMinutes: Number(nextForm.incomingDelay),
+    connectingDelayMinutes: Number(nextForm.connectingDelay),
+    incomingStatus: nextForm.incomingStatus,
+    connectingStatus: nextForm.connectingStatus,
+    transferOptions: { stationTier: nextForm.stationTier },
+    lastUpdatedAt: ts.lastUpdatedAt,
+    now,
+  });
+  assert.equal(recalculated.hasDisruption, false);
+  assert.equal(recalculated.estimatedDepartureTimeLabel, '01:30');
+  assert.equal(recalculated.verdictState, 'COMFORTABLE');
 });

@@ -1,7 +1,8 @@
 const NAV_ITEMS = [
   { id: 'planner', label: 'Connection planner', mobileLabel: 'Planner', icon: 'branch' },
-  { id: 'alternatives', label: 'Safer options', mobileLabel: 'Options', icon: 'train' },
-  { id: 'updates', label: 'Trip updates', mobileLabel: 'Updates', icon: 'pulse' },
+  { id: 'monitor', label: 'Journey monitor', mobileLabel: 'Monitor', icon: 'pulse' },
+  { id: 'alerts', label: 'Risk alerts', mobileLabel: 'Alerts', icon: 'bell' },
+  { id: 'alternatives', label: 'Safer alternatives', mobileLabel: 'Options', icon: 'train' },
 ];
 
 export function NavIcon({ name }) {
@@ -20,6 +21,19 @@ export function NavIcon({ name }) {
       <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
         <rect x="4.5" y="2.8" width="11" height="12" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
         <path d="M4.5 9.5h11M7 15l-1.8 2.5M13 15l1.8 2.5M7.5 12.2h.01M12.5 12.2h.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (name === 'bell') {
+    return (
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path
+          d="M10 3.2a4.3 4.3 0 0 0-4.3 4.3v2.6l-1.3 2.2a.7.7 0 0 0 .6 1.1h10a.7.7 0 0 0 .6-1.1l-1.3-2.2V7.5A4.3 4.3 0 0 0 10 3.2ZM8.3 15.2a1.8 1.8 0 0 0 3.4 0"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     );
   }
@@ -43,7 +57,7 @@ export function BrandMark() {
 export function ShellLayout({
   activeTab,
   onSelectTab,
-  warningCount,
+  alertCount,
   winterWatch,
   isCustomEdited,
   children,
@@ -80,9 +94,9 @@ export function ShellLayout({
                 >
                   <NavIcon name={item.icon} />
                   <span>{item.label}</span>
-                  {item.id === 'updates' && warningCount > 0 ? (
-                    <span className="nav-count" aria-label={`${warningCount} warnings`}>
-                      {warningCount}
+                  {item.id === 'alerts' && alertCount > 0 ? (
+                    <span className="nav-count" aria-label={`${alertCount} active alerts`}>
+                      {alertCount}
                     </span>
                   ) : null}
                 </button>
@@ -94,9 +108,9 @@ export function ShellLayout({
         <div className="sidebar-demo-box" role="note">
           <div className="sidebar-demo-title">
             <span className="dot-cyan" aria-hidden="true" />
-            <span>{isCustomEdited ? 'EDITED · NOT LIVE' : 'DEMO MODE'}</span>
+            <span>{isCustomEdited ? 'EDITED / SIMULATED' : 'DEMO MODE'}</span>
           </div>
-          <p>Sample railway schedules &amp; manual estimates only.</p>
+          <p>Sample schedules, simulated events &amp; estimates only.</p>
           <p className="sidebar-demo-sub">All times in IST (+05:30)</p>
         </div>
       </aside>
@@ -130,25 +144,17 @@ export function ShellLayout({
               </span>
             ) : null}
             <span className="pill pill-demo">
-              SAMPLE DATA · NOT LIVE
+              SAMPLE / SIMULATED · NOT LIVE
             </span>
             <button
               type="button"
               className="icon-button"
-              onClick={() => onSelectTab('updates')}
-              aria-label={`View trip updates and ${warningCount} active warnings`}
-              title="Trip updates & warnings"
+              onClick={() => onSelectTab('alerts')}
+              aria-label={`View risk alerts (${alertCount} active)`}
+              title="Risk alerts"
             >
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path
-                  d="M10 3.2a4.3 4.3 0 0 0-4.3 4.3v2.6l-1.3 2.2a.7.7 0 0 0 .6 1.1h10a.7.7 0 0 0 .6-1.1l-1.3-2.2V7.5A4.3 4.3 0 0 0 10 3.2ZM8.3 15.2a1.8 1.8 0 0 0 3.4 0"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              {warningCount > 0 ? <span className="icon-badge">{warningCount}</span> : null}
+              <NavIcon name="bell" />
+              {alertCount > 0 ? <span className="icon-badge">{alertCount}</span> : null}
             </button>
           </div>
         </header>
@@ -166,8 +172,8 @@ export function ShellLayout({
               >
                 <NavIcon name={item.icon} />
                 <span>{item.mobileLabel}</span>
-                {item.id === 'updates' && warningCount > 0 ? (
-                  <span className="nav-count">{warningCount}</span>
+                {item.id === 'alerts' && alertCount > 0 ? (
+                  <span className="nav-count">{alertCount}</span>
                 ) : null}
               </button>
             );
@@ -182,7 +188,7 @@ export function ShellLayout({
           <div className="footer-note">
             <span className="footer-info-badge" aria-hidden="true">i</span>
             <span>
-              Illustrative schedules and passenger estimates only. No live railway API, platform assignment, or guaranteed hold is assumed. Always confirm with Indian Railways / NTES.
+              Illustrative schedules, simulated monitoring events, and passenger estimates only. No live railway API, platform assignment, or guaranteed hold is assumed. Always confirm with Indian Railways / NTES.
             </span>
           </div>
           <span className="footer-right">FOGLINE · PASSENGER PLANNER · IST</span>
